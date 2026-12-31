@@ -546,9 +546,11 @@ func (c *Client) UploadMediaFromMedia(ctx context.Context, media *Media) (*Attac
 	return &attachment, nil
 }
 
-// GetMediaStatus checks the status of a media attachment.
+// GetMediaStatus checks the status of a media attachment. Once the server has
+// finished processing it, attachment is updated with the returned fields, such
+// as URL.
 func (c *Client) GetMediaStatus(ctx context.Context, attachment *Attachment) error {
-	return c.doAPI(ctx, http.MethodGet, "/api/v1/media/"+url.PathEscape(string(attachment.ID)), nil, nil, nil)
+	return c.doAPI(ctx, http.MethodGet, "/api/v1/media/"+url.PathEscape(string(attachment.ID)), nil, attachment, nil)
 }
 
 // GetTimelineDirect return statuses from direct timeline.

@@ -11,6 +11,14 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"time"
+)
+
+// Delays between reconnection attempts of a stream. The delay doubles while
+// attempts keep failing and starts over once a connection has been made.
+const (
+	streamingMinDelay = 500 * time.Millisecond
+	streamingMaxDelay = 30 * time.Second
 )
 
 // UpdateEvent is a struct for passing status event to app.
@@ -144,6 +152,7 @@ func (c *Client) streaming(ctx context.Context, p string, params url.Values) (ch
 	q := make(chan Event)
 	go func() {
 		defer close(q)
+		delay := streamingMinDelay
 		for {
 			select {
 			case <-ctx.Done():
@@ -160,29 +169,41 @@ func (c *Client) streaming(ctx context.Context, p string, params url.Values) (ch
 				}
 			}
 
-			c.doStreaming(req, q)
+			if c.doStreaming(req, q) {
+				delay = streamingMinDelay
+			}
+
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(delay):
+			}
+			delay = min(2*delay, streamingMaxDelay)
 		}
 	}()
 	return q, nil
 }
 
-func (c *Client) doStreaming(req *http.Request, q chan Event) {
+// doStreaming reads events from one connection until it ends, and reports
+// whether the connection was established.
+func (c *Client) doStreaming(req *http.Request, q chan Event) bool {
 	resp, err := c.Do(req)
 	if err != nil {
 		q <- &ErrorEvent{err}
-		return
+		return false
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
 		q <- &ErrorEvent{parseAPIError("bad request", resp)}
-		return
+		return false
 	}
 
 	err = handleReader(q, resp.Body)
 	if err != nil {
 		q <- &ErrorEvent{err}
 	}
+	return true
 }
 
 // StreamingUser returns a channel to read events on home.

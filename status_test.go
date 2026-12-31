@@ -1079,7 +1079,7 @@ func TestGetMediaStatus(t *testing.T) {
 		// Mastodon IDs are opaque strings; other implementations use
 		// non-numeric IDs such as ULIDs.
 		if r.URL.Path == "/api/v1/media/01F8MH5ZYAS9XKD4NK1FSD5J1Z" {
-			fmt.Fprintln(w, `{"id": "01F8MH5ZYAS9XKD4NK1FSD5J1Z", "type": "image"}`)
+			fmt.Fprintln(w, `{"id": "01F8MH5ZYAS9XKD4NK1FSD5J1Z", "type": "image", "url": "https://example.com/a.png"}`)
 			return
 		}
 		http.Error(w, http.StatusText(http.StatusNotFound), http.StatusNotFound)
@@ -1090,9 +1090,13 @@ func TestGetMediaStatus(t *testing.T) {
 		Server:      ts.URL,
 		AccessToken: "zoo",
 	})
-	err := client.GetMediaStatus(context.Background(), &Attachment{ID: "01F8MH5ZYAS9XKD4NK1FSD5J1Z"})
+	attachment := &Attachment{ID: "01F8MH5ZYAS9XKD4NK1FSD5J1Z"}
+	err := client.GetMediaStatus(context.Background(), attachment)
 	if err != nil {
 		t.Fatalf("should not be fail: %v", err)
+	}
+	if want := "https://example.com/a.png"; attachment.URL != want {
+		t.Fatalf("want %q but got %q", want, attachment.URL)
 	}
 }
 
